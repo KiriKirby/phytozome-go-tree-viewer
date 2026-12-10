@@ -1,0 +1,32 @@
+# phytozome GO tree viewer
+
+This repository owns the customized Reactree browser viewer and PHgo's MSA PDF
+export module. The main application embeds versioned static assets from the
+component's GitHub Releases; Go orchestration and Canvas session contracts stay
+in [`phytozome-go`](https://github.com/KiriKirby/phytozome-go).
+
+## Build
+
+Use Node.js and npm, then run:
+
+```sh
+npm ci
+npm test
+npm run build
+npm run build -- --config vite.msaexpor.config.js
+```
+
+The viewer is written to `dist/`; the MSA PDF module is written to
+`dist-msaexpor/`. The release asset combines both outputs as `index.html`,
+`phgo-icon.png`, `assets/**`, and `assets/msaexpor/pdf.js`. `npm run test`
+applies the required Reactree compatibility patches to the installed package
+before running viewer regressions.
+
+`vite.config.js` uses this repository's `assets/phgo-icon.png`; it does not
+depend on a checkout of the application repository.
+
+## Provenance and license
+
+PHgo-authored viewer integration and MSA export code is covered by the
+repository's CPAL-1.0 license. Reactree and npm dependencies retain their own
+upstream licenses; they are not relicensed by this repository.
