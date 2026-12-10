@@ -27,6 +27,17 @@ before running viewer regressions.
 `vite.config.js` uses this repository's `assets/phgo-icon.png`; it does not
 depend on a checkout of the application repository.
 
+## Documentation
+
+- [Documentation index](docs/README.md)
+- [Reactree viewer architecture and behavior](docs/reactree-viewer.md)
+- [`msaexpor` design and contracts](docs/msaexpor/README.md)
+
+The PHgo source, build, UI, and export contracts for this component are
+maintained here. The main application owns Canvas/session orchestration and the
+local service API; those integration boundaries are indexed in the
+[main application's tree documentation](https://github.com/KiriKirby/phytozome-go/tree/master/doc2/phylogenetic-tree/README.md).
+
 ## Provenance and license
 
 PHgo-authored viewer integration and MSA export code is covered by the
