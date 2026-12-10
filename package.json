@@ -4,9 +4,10 @@
   "private": false,
   "type": "module",
   "scripts": {
-    "test": "npm run patch:reactree && node src/labels.test.mjs && node src/mega-display.test.mjs && node src/pgv.test.mjs && node src/reactree-patch.test.mjs",
+    "test": "npm run patch:reactree && node src/labels.test.mjs && node src/mega-display.test.mjs && node src/pgv.test.mjs && node src/reactree-patch.test.mjs && node src/msaexpor/msaexpor.test.mjs",
     "patch:reactree": "node scripts/patch-reactree-dpi.mjs",
-    "build": "vite build"
+    "build": "vite build",
+    "package:release": "node scripts/package-release.mjs"
   },
   "dependencies": {
     "@fluentui/react-components": "^9.74.1",

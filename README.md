@@ -14,11 +14,13 @@ npm ci
 npm test
 npm run build
 npm run build -- --config vite.msaexpor.config.js
+npm run package:release
 ```
 
 The viewer is written to `dist/`; the MSA PDF module is written to
-`dist-msaexpor/`. The release asset combines both outputs as `index.html`,
-`phgo-icon.png`, `assets/**`, and `assets/msaexpor/pdf.js`. `npm run test`
+`dist-msaexpor/`; `npm run package:release` assembles the complete Release tree
+under `dist-release/`, including the MSA exporter UI and PDF module.
+`npm run test`
 applies the required Reactree compatibility patches to the installed package
 before running viewer regressions.
 

@@ -1,0 +1,204 @@
+.phgo-msaexpor-window-host,
+.phgo-msaexpor-frame,
+.phgo-msaexpor-doc,
+.phgo-msaexpor-doc body,
+.phgo-msaexpor-root {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.phgo-msaexpor-doc,
+.phgo-msaexpor-doc body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.phgo-msaexpor-frame {
+  display: block;
+  border: 0;
+  background: #f5f5f5;
+  pointer-events: auto;
+}
+
+.phgo-msaexpor-root {
+  pointer-events: auto;
+}
+
+.msaexpor-app {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: 7px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px;
+  background: #f5f5f5;
+  color: #242424;
+  font: 12px/1.35 "Segoe UI", Tahoma, sans-serif;
+}
+
+.msaexpor-settings {
+  display: grid;
+  gap: 7px;
+}
+
+.msaexpor-settings section {
+  display: grid;
+  gap: 7px 10px;
+}
+
+.msaexpor-primary {
+  grid-template-columns: minmax(112px, 1.1fr) minmax(86px, 0.8fr) repeat(3, minmax(86px, 0.8fr));
+}
+
+.msaexpor-settings label {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.msaexpor-settings input,
+.msaexpor-settings select,
+.msaexpor-settings textarea,
+.msaexpor-actions button {
+  box-sizing: border-box;
+  min-width: 0;
+  border: 1px solid #8a8886;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #242424;
+  font: inherit;
+  pointer-events: auto;
+  user-select: text;
+}
+
+.msaexpor-settings input:focus,
+.msaexpor-settings select:focus,
+.msaexpor-settings textarea:focus,
+.msaexpor-actions button:focus {
+  outline: 1px solid #005fb8;
+  outline-offset: 1px;
+}
+
+.msaexpor-settings input:disabled,
+.msaexpor-settings select:disabled,
+.msaexpor-settings textarea:disabled {
+  background: #edebe9;
+  color: #605e5c;
+}
+
+.msaexpor-settings input,
+.msaexpor-settings select {
+  height: 28px;
+  padding: 2px 6px;
+}
+
+.msaexpor-checks {
+  grid-template-columns: repeat(4, minmax(138px, 1fr)) !important;
+}
+
+.msaexpor-checks label {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+}
+
+.msaexpor-checks input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  user-select: none;
+}
+
+.msaexpor-script textarea {
+  min-height: 58px;
+  padding: 6px;
+  resize: vertical;
+  font: 12px/1.35 Consolas, "Courier New", monospace;
+}
+
+.msaexpor-script span {
+  color: #605e5c;
+  font-size: 11px;
+}
+
+.msaexpor-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.msaexpor-actions button {
+  height: 28px;
+  padding: 3px 12px;
+  background: #ffffff;
+  cursor: pointer;
+  user-select: none;
+}
+
+.msaexpor-actions button[data-action="export"] {
+  border-color: #005fb8;
+  background: #0078d4;
+  color: #ffffff;
+}
+
+.msaexpor-actions button:hover {
+  background: #f3f2f1;
+}
+
+.msaexpor-actions button[data-action="export"]:hover {
+  background: #106ebe;
+}
+
+.msaexpor-actions [data-role="status"] {
+  color: #605e5c;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msaexpor-actions [data-role="dirty"] {
+  color: #8a5a00;
+  white-space: nowrap;
+}
+
+.msaexpor-actions [data-kind="error"] {
+  color: #a4262c;
+}
+
+.msaexpor-preview {
+  min-width: 0;
+  min-height: 0;
+  overflow: scroll;
+  border: 1px solid #c8c6c4;
+  border-radius: 4px;
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(45deg, #f3f2f1 25%, transparent 25%),
+    linear-gradient(-45deg, #f3f2f1 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #f3f2f1 75%),
+    linear-gradient(-45deg, transparent 75%, #f3f2f1 75%);
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  background-size: 16px 16px;
+  contain: strict;
+}
+
+.msaexpor-preview svg {
+  display: block;
+  max-width: none;
+  max-height: none;
+}
+/* Keep controls locked until the current render/export has completed. */
+.msaexpor-busy { position: fixed; inset: 0; z-index: 100000; background: #ffffffde; display: flex; align-items: center; justify-content: center; gap: 14px; cursor: progress; }
+.msaexpor-busy[hidden] { display: none; }
+.msaexpor-spinner { width: 26px; height: 26px; border: 3px solid #ddd; border-top-color: #0f6cbd; border-radius: 50%; animation: msaexpor-spin .8s linear infinite; }
+@keyframes msaexpor-spin { to { transform: rotate(360deg); } }
