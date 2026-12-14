@@ -595,6 +595,37 @@ const zoomEventStatePersistPatched = `      transformRef.current = ev.transform;
       scheduleAlnCanvasDraw();`;
 const zoomFilterPatched = '    const zoom2 = d32.zoom().scaleExtent([0.25, 4]).filter((ev) => ev.type !== "dblclick").on("zoom", (ev) => {';
 const zoomFilterRootFixed = '    const zoom2 = d32.zoom().scaleExtent([0.25, 4]).filter((ev) => ev.type !== "dblclick" && ev.type !== "wheel").on("zoom", (ev) => {';
+const treeSelectionLabelAnchor = '.attr("class", "leaf-label");';
+const treeSelectionLabelPatched = 'const labels = nodeSelection.filter((d) => !d.children && !d._children).append("text").attr("class", "leaf-label").attr("data-taxon-id", (d) => d.data.name);';
+const treeSelectionClickAnchor = `.on("click", function(event, d) {
+        event.stopPropagation();
+        if (!colorModeRef.current) return;`;
+const treeSelectionClickPatched = `.on("click", function(event, d) {
+        event.stopPropagation();
+        if (window.__PHGO_TREE_SELECTION_MODE__ && window.__PHGO_TREE_TOGGLE_TAXON__?.(d.data.name)) return;
+        if (!colorModeRef.current) return;`;
+const treeSelectionToolbarAnchor = '  const editGroups = [';
+const treeSelectionToolbarPatched = `  const selectionItem = { key: "list", label: "List", node: /* @__PURE__ */ jsx2(OfficeCommand, { command: { key: "list", label: "List", active: Boolean(window.__PHGO_TREE_SELECTION_MODE__), onClick: () => { setColorMode(false); setRerootMode(false); setFlipMode(false); setSwapMode(false); setSwapFirst(null); window.dispatchEvent(new Event("phgo-toggle-tree-list")); } } }) };
+  const editGroups = [`;
+const treeSelectionEditGroupAnchor = '    { key: "color", label: "Color", wrapClass: "phgo-office-button-group", node: null, items: [colorItem] }';
+const treeSelectionEditGroupPatched = `${treeSelectionEditGroupAnchor},
+    { key: "sequenceList", label: "Sequences", wrapClass: "phgo-office-button-group", node: null, items: [selectionItem] }`;
+const treeSelectionLabelPatchAnchor = 'const labels = nodeSelection.filter((d) => !d.children && !d._children).append("text").attr("class", "leaf-label");';
+const treeSelectionFocusAnchor = '    svg.on("click.nodeInfo", () => setNodeInfoRef.current(null));';
+const treeSelectionFocusPatched = `    window.__PHGO_TREE_FOCUS_TAXON__ = (taxonId) => {
+      const label = Array.from(svgRef.current?.querySelectorAll?.(".leaf-label[data-taxon-id]") || []).find((item) => item.getAttribute("data-taxon-id") === taxonId);
+      const svgElement = svgRef.current;
+      if (!label || !svgElement) return;
+      const labelRect = label.getBoundingClientRect();
+      const svgRect = svgElement.getBoundingClientRect();
+      const visible = labelRect.left >= svgRect.left && labelRect.right <= svgRect.right && labelRect.top >= svgRect.top && labelRect.bottom <= svgRect.bottom;
+      if (visible) return;
+      const dx = svgRect.left + svgRect.width / 2 - (labelRect.left + labelRect.width / 2);
+      const dy = svgRect.top + svgRect.height / 2 - (labelRect.top + labelRect.height / 2);
+      const current = transformRef.current ?? d32.zoomIdentity;
+      svg.call(zoom2.transform, d32.zoomIdentity.translate(current.x + dx, current.y + dy).scale(current.k));
+    };
+    svg.on("click.nodeInfo", () => setNodeInfoRef.current(null));`;
 const zoomWheelAnchor = `    svg.call(zoom2);
     zoomRef.current = zoom2;
     svg.on("click.nodeInfo", () => setNodeInfoRef.current(null));`;
@@ -622,21 +653,14 @@ const zoomWheelPrevious = `    svg.call(zoom2);
 const zoomWheelPatched = `    svg.call(zoom2);
     zoomRef.current = zoom2;
     svg.on("wheel.phgoViewport", (event) => {
-      event.preventDefault();
       const currentTransform = transformRef.current ?? d32.zoomIdentity;
       if (event.ctrlKey || event.metaKey) {
-        const rect = svgRef.current?.getBoundingClientRect();
-        if (!rect) return;
-        const px = event.clientX - rect.left;
-        const py = event.clientY - rect.top;
-        const unit = event.deltaMode === 1 ? 0.05 : event.deltaMode ? 1 : 0.002;
-        const nextScale = Math.max(0.25, Math.min(4, currentTransform.k * Math.pow(2, -event.deltaY * unit * 10)));
-        const worldX = (px - currentTransform.x) / currentTransform.k;
-        const worldY = (py - currentTransform.y) / currentTransform.k;
-        const nextTransform = d32.zoomIdentity.translate(px - worldX * nextScale, py - worldY * nextScale).scale(nextScale);
-        svg.call(zoom2.transform, nextTransform);
+        // Preserve the browser's native Ctrl/Command+wheel page zoom. The
+        // custom D3 wheel zoom used the raw device delta, making one notch
+        // change the tree scale far too aggressively.
         return;
       }
+      event.preventDefault();
       const nextTransform = d32.zoomIdentity.translate(currentTransform.x - event.deltaX, currentTransform.y - event.deltaY).scale(currentTransform.k);
       svg.call(zoom2.transform, nextTransform);
     }, { passive: false });
@@ -3381,6 +3405,14 @@ function displayTreeName(name) {
     'Reactree tree redraw deps for PHGO labels',
     file,
   );
+
+  text = replaceRequired(text, treeSelectionLabelPatchAnchor, treeSelectionLabelPatched, 'Reactree stable taxon label IDs', file);
+  if (!text.includes('window.__PHGO_TREE_FOCUS_TAXON__ = (taxonId) => {')) {
+    text = replaceRequired(text, treeSelectionFocusAnchor, treeSelectionFocusPatched, 'Reactree sequence-list tree navigation', file);
+  }
+  text = replaceRequired(text, treeSelectionClickAnchor, treeSelectionClickPatched, 'Reactree tree-selection label mode', file);
+  text = replaceRequired(text, treeSelectionToolbarAnchor, treeSelectionToolbarPatched, 'Reactree sequence-list toolbar command', file);
+  text = replaceRequired(text, treeSelectionEditGroupAnchor, treeSelectionEditGroupPatched, 'Reactree sequence-list Edit group', file);
 
   writeFileSync(file, text);
   console.log(`Patched Reactree PHGO labels: ${file}`);

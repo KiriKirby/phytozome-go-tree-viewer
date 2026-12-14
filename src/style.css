@@ -97,6 +97,96 @@ textarea {
   background: #ffffff;
 }
 
+.phgo-tree-sidepane {
+  box-sizing: border-box;
+  position: absolute;
+  z-index: 40;
+  inset: var(--phgo-office-toolbar-height) 0 0 auto;
+  width: min(390px, 42vw);
+  min-width: 300px;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border-left: 1px solid #d1d1d1;
+  box-shadow: -4px 0 18px rgba(0, 0, 0, 0.12);
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.phgo-tree-sidepane-header {
+  box-sizing: border-box;
+  flex: 0 0 48px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid #e5e5e5;
+}
+
+.phgo-tree-sidepane-header strong {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.phgo-tree-sidepane-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 0;
+}
+
+.phgo-tree-sidepane-row {
+  box-sizing: border-box;
+  min-height: 34px;
+  display: grid;
+  grid-template-columns: 34px 72px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.phgo-tree-sidepane-row:hover,
+.phgo-tree-sidepane-row.phgo-tree-row-hover {
+  background: #e8f3ff;
+}
+
+.phgo-tree-sidepane-row .fui-Checkbox {
+  justify-self: center;
+}
+
+.phgo-tree-row-coordinate {
+  color: #616161;
+  font: 12px/18px ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
+  white-space: nowrap;
+}
+
+.phgo-tree-row-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #242424;
+  cursor: text;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.phgo-tree-row-name .fui-Input {
+  width: 100%;
+}
+
+.phgo-tree-row-unselected .phgo-tree-row-name {
+  color: #c50f1f;
+}
+
+.viewer-stage .leaf-label.phgo-selection-hover {
+  fill: #0f6cbd !important;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: #d7ebff;
+  stroke-width: 4px;
+}
+
 .viewer-stage,
 .viewer-stage * {
   user-select: none !important;
