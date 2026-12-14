@@ -611,20 +611,18 @@ const treeSelectionEditGroupAnchor = '    { key: "color", label: "Color", wrapCl
 const treeSelectionEditGroupPatched = `${treeSelectionEditGroupAnchor},
     { key: "sequenceList", label: "Sequences", wrapClass: "phgo-office-button-group", node: null, items: [selectionItem] }`;
 const treeSelectionLabelPatchAnchor = 'const labels = nodeSelection.filter((d) => !d.children && !d._children).append("text").attr("class", "leaf-label");';
-const treeSelectionFocusAnchor = '    svg.on("click.nodeInfo", () => setNodeInfoRef.current(null));';
-const treeSelectionFocusPatched = `    window.__PHGO_TREE_FOCUS_TAXON__ = (taxonId) => {
-      const label = Array.from(svgRef.current?.querySelectorAll?.(".leaf-label[data-taxon-id]") || []).find((item) => item.getAttribute("data-taxon-id") === taxonId);
-      const svgElement = svgRef.current;
-      if (!label || !svgElement) return;
-      const labelRect = label.getBoundingClientRect();
-      const svgRect = svgElement.getBoundingClientRect();
-      const visible = labelRect.left >= svgRect.left && labelRect.right <= svgRect.right && labelRect.top >= svgRect.top && labelRect.bottom <= svgRect.bottom;
-      if (visible) return;
-      const dx = svgRect.left + svgRect.width / 2 - (labelRect.left + labelRect.width / 2);
-      const dy = svgRect.top + svgRect.height / 2 - (labelRect.top + labelRect.height / 2);
-      const current = transformRef.current ?? d32.zoomIdentity;
-      svg.call(zoom2.transform, d32.zoomIdentity.translate(current.x + dx, current.y + dy).scale(current.k));
-    };
+const treeSelectionHoverEnterAnchor = `}).on("mouseenter", function(event, d) {
+        if (!colorModeRef.current) return;`;
+const treeSelectionHoverEnterPatched = `}).on("mouseenter", function(event, d) {
+        if (window.__PHGO_TREE_SELECTION_MODE__) window.dispatchEvent(new CustomEvent("phgo-tree-hover-taxon", { detail: { taxonId: d.data.name } }));
+        if (!colorModeRef.current) return;`;
+const treeSelectionHoverLeaveAnchor = `}).on("mouseleave", function() {
+        d32.select(this).attr("opacity", 1);`;
+const treeSelectionHoverLeavePatched = `}).on("mouseleave", function() {
+        if (window.__PHGO_TREE_SELECTION_MODE__) window.dispatchEvent(new CustomEvent("phgo-tree-hover-taxon", { detail: { taxonId: "" } }));
+        d32.select(this).attr("opacity", 1);`;
+const treeSelectionPreviousFocusStart = '    window.__PHGO_TREE_FOCUS_TAXON__ = (taxonId) => {';
+const treeSelectionPreviousFocusEnd = `    };
     svg.on("click.nodeInfo", () => setNodeInfoRef.current(null));`;
 const zoomWheelAnchor = `    svg.call(zoom2);
     zoomRef.current = zoom2;
@@ -3407,8 +3405,13 @@ function displayTreeName(name) {
   );
 
   text = replaceRequired(text, treeSelectionLabelPatchAnchor, treeSelectionLabelPatched, 'Reactree stable taxon label IDs', file);
-  if (!text.includes('window.__PHGO_TREE_FOCUS_TAXON__ = (taxonId) => {')) {
-    text = replaceRequired(text, treeSelectionFocusAnchor, treeSelectionFocusPatched, 'Reactree sequence-list tree navigation', file);
+  text = replaceRequired(text, treeSelectionHoverEnterAnchor, treeSelectionHoverEnterPatched, 'Reactree tree-label hover navigation', file);
+  text = replaceRequired(text, treeSelectionHoverLeaveAnchor, treeSelectionHoverLeavePatched, 'Reactree tree-label hover clear', file);
+  if (text.includes(treeSelectionPreviousFocusStart)) {
+    const start = text.indexOf(treeSelectionPreviousFocusStart);
+    const end = text.indexOf(treeSelectionPreviousFocusEnd, start);
+    if (end < 0) throw new Error(`Reactree obsolete tree focus patch end not found in ${file}`);
+    text = text.slice(0, start) + '    svg.on("click.nodeInfo", () => setNodeInfoRef.current(null));' + text.slice(end + treeSelectionPreviousFocusEnd.length);
   }
   text = replaceRequired(text, treeSelectionClickAnchor, treeSelectionClickPatched, 'Reactree tree-selection label mode', file);
   text = replaceRequired(text, treeSelectionToolbarAnchor, treeSelectionToolbarPatched, 'Reactree sequence-list toolbar command', file);

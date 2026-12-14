@@ -136,6 +136,7 @@ function App() {
   const [hoveredTaxon, setHoveredTaxon] = useState('');
   const [editingTaxon, setEditingTaxon] = useState('');
   const [treeApplyPending, setTreeApplyPending] = useState(false);
+  const treeRowRefs = useRef(new Map());
   const viewerHeightRef = useRef(520);
   const loadedPayloadStampRef = useRef('');
   const hasLoadedPayloadRef = useRef(false);
@@ -164,13 +165,16 @@ function App() {
       .then((selection) => {
         if (cancelled) return;
         const states = new Map((selection.rows || []).map((row) => [row.taxon_id, row.state]));
-        setTreeRows(records.map((record) => ({
-          taxonId: record.taxon_id,
-          name: record.display_name || record.original_head || record.taxon_id,
-          selected: states.get(record.taxon_id) !== 'red',
-          canvasItemIndex: record.canvas_item_index + 1,
-          canvasRow: record.canvas_row + 1,
-        })));
+        setTreeRows(records.map((record) => {
+          const currentState = states.get(record.taxon_id);
+          return {
+            taxonId: record.taxon_id,
+            name: record.display_name || record.original_head || record.taxon_id,
+            selected: currentState ? currentState === 'green' : true,
+            canvasItemIndex: record.canvas_item_index + 1,
+            canvasRow: record.canvas_row + 1,
+          };
+        }));
       });
     return () => { cancelled = true; };
   }, [payload?.updated_at, sessionID]);
@@ -195,17 +199,33 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (hoveredTaxon) window.__PHGO_TREE_FOCUS_TAXON__?.(hoveredTaxon);
     document.querySelectorAll('.viewer-stage .leaf-label[data-taxon-id]').forEach((label) => {
       const taxonId = label.getAttribute('data-taxon-id');
-      const active = taxonId === hoveredTaxon;
-      label.classList.toggle('phgo-selection-hover', active);
       if (!label.dataset.phgoBaseLabel) label.dataset.phgoBaseLabel = label.textContent || '';
       const row = treeRows.find((item) => item.taxonId === taxonId);
       label.textContent = `${label.dataset.phgoBaseLabel}${row && !row.selected ? ' (Excluded)' : ''}`;
-      if (active) label.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
     });
-  }, [hoveredTaxon, treeRows]);
+  }, [treeRows]);
+
+  useEffect(() => {
+    const handleTreeHover = (event) => {
+      const taxonId = String(event?.detail?.taxonId || '');
+      setHoveredTaxon(taxonId);
+      if (!taxonId) return;
+      window.requestAnimationFrame(() => {
+        treeRowRefs.current.get(taxonId)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+    };
+    window.addEventListener('phgo-tree-hover-taxon', handleTreeHover);
+    return () => window.removeEventListener('phgo-tree-hover-taxon', handleTreeHover);
+  }, []);
+
+  useEffect(() => {
+    document.querySelectorAll('.viewer-stage .leaf-label[data-taxon-id]').forEach((label) => {
+      const active = label.getAttribute('data-taxon-id') === hoveredTaxon;
+      label.classList.toggle('phgo-selection-hover', active);
+    });
+  }, [hoveredTaxon]);
 
   async function applyTreeEdits() {
     if (treeApplyPending) return;
@@ -219,7 +239,7 @@ function App() {
           rows: treeRows.map((row) => ({
             taxon_id: row.taxonId,
             display_name: row.name,
-            state: row.selected ? 'green' : 'red',
+            state: row.selected ? 'green' : 'yellow',
             canvas_item_index: row.canvasItemIndex,
             canvas_row: row.canvasRow,
           })),
@@ -511,11 +531,10 @@ function App() {
                       className={`phgo-tree-sidepane-row ${row.selected ? '' : 'phgo-tree-row-unselected'} ${hoveredTaxon === row.taxonId ? 'phgo-tree-row-hover' : ''}`}
                       key={row.taxonId}
                       role="listitem"
-                      onMouseEnter={(event) => {
-                        setHoveredTaxon(row.taxonId);
-                        event.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                      ref={(node) => {
+                        if (node) treeRowRefs.current.set(row.taxonId, node);
+                        else treeRowRefs.current.delete(row.taxonId);
                       }}
-                      onMouseLeave={() => setHoveredTaxon('')}
                     >
                       <Checkbox checked={row.selected} onChange={(_, data) => setTreeRows((rows) => rows.map((item) => item.taxonId === row.taxonId ? { ...item, selected: Boolean(data.checked) } : item))} />
                       <span className="phgo-tree-row-coordinate">[{row.canvasItemIndex}, {row.canvasRow}]</span>
