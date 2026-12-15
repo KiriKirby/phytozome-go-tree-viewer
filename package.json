@@ -1,10 +1,10 @@
 {
   "name": "phytozome-go-tree-viewer",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": false,
   "type": "module",
   "scripts": {
-    "test": "npm run patch:reactree && node src/labels.test.mjs && node src/mega-display.test.mjs && node src/pgv.test.mjs && node src/reactree-patch.test.mjs && node src/msaexpor/msaexpor.test.mjs",
+    "test": "npm run patch:reactree && node src/labels.test.mjs && node src/mega-display.test.mjs && node src/pgv.test.mjs && node src/tree-wheel-zoom.test.mjs && node src/reactree-patch.test.mjs && node src/msaexpor/msaexpor.test.mjs",
     "patch:reactree": "node scripts/patch-reactree-dpi.mjs",
     "build": "vite build",
     "package:release": "node scripts/package-release.mjs"

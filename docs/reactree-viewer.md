@@ -45,7 +45,7 @@ Current implementation note:
 - Reactree's built-in vertical tree-height resize handle is hidden in PHgo because the viewer already tracks the browser viewport and should always occupy the available height.
 - When Reactree's Alignment panel is open, PHgo adds a vertical splitter between the tree pane and the alignment pane so the user can drag horizontally to resize the two panes.
 - The repository-local `reactree-0.1.0.tgz` is not the selected viewer package. It is an old generic tree-view package and should not be wired into the phylogenetic tree viewer.
-- Ctrl/Command+wheel is left to the browser's native page zoom. The viewer's D3 wheel handler only handles ordinary trackpad/mouse panning, avoiding the previous large scale jumps per wheel notch.
+- Ctrl/Command+wheel over the tree changes tree zoom and keeps the native zoom slider synchronized. Small wheel deltas are applied incrementally so each notch gives a controlled change without changing the browser page zoom.
 - The Edit ribbon's `List` command toggles a sequence-selection side pane. Each row is keyed by the stable taxon ID and shows its `[Canvas item, Canvas row]` coordinate, editable display name, and shared Canvas/MSA selection state. Clicking a leaf label toggles that sequence; clicking a branch does not. Hovering a tree leaf name scrolls its side-list row into view and highlights that row. Apply sends the complete row set with the current payload timestamp and canonical coordinates; tree-list exclusions become the same yellow Canvas state as an MSA exclusion and trigger tree recomputation, while name-only changes update labels without remounting the tree. Reset checks all rows still present in the current tree.
 
 Viewer source, its Vite build, and viewer-owned UI tests live in the

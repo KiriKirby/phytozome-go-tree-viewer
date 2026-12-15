@@ -19,6 +19,7 @@ import {
   saveTextFile,
   snapshotFilename,
 } from './pgv.js';
+import { nextTreeZoomPercent, setNativeRangeValue, wheelDeltaPixels } from './tree-wheel-zoom.js';
 
 const VIEWER_STATE_SCHEMA_VERSION = PGV_VIEWER_STATE_SCHEMA_VERSION;
 
@@ -393,6 +394,33 @@ function App() {
     return () => {
       observer.disconnect();
     };
+  }, [hasTree]);
+
+  useEffect(() => {
+    const stage = viewerStageRef.current;
+    if (!stage || !hasTree) return undefined;
+
+    let activeSlider = null;
+    let currentPercent = 100;
+    const handleTreeZoom = (event) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      const slider = stage.querySelector('.phgo-office-zoom-slider');
+      if (!(slider instanceof HTMLInputElement)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (slider !== activeSlider) {
+        activeSlider = slider;
+        currentPercent = Number(slider.value) || 100;
+      }
+      currentPercent = nextTreeZoomPercent(
+        currentPercent,
+        wheelDeltaPixels(event, stage.getBoundingClientRect().height),
+      );
+      setNativeRangeValue(slider, currentPercent);
+    };
+
+    stage.addEventListener('wheel', handleTreeZoom, { capture: true, passive: false });
+    return () => stage.removeEventListener('wheel', handleTreeZoom, { capture: true });
   }, [hasTree]);
 
   useEffect(() => {
