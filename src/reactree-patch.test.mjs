@@ -25,6 +25,8 @@ assert.match(esm, /showPhgoCoords,\n\s+containerH,/);
 assert.match(esm, /data-taxon-id.*d\.data\.name/);
 assert.match(esm, /__PHGO_TREE_SELECTION_MODE__.*__PHGO_TREE_TOGGLE_TAXON__.*d\.data\.name/);
 assert.match(esm, /key: "sequenceList".*items: \[selectionItem\]/);
+assert.match(esm, /key: "details".*phgo-toggle-analysis-details/);
+assert.match(esm, /key: "details", label: "Analysis".*items: \[detailsItem\]/);
 assert.match(esm, /new CustomEvent\("phgo-tree-hover-taxon", \{ detail: \{ taxonId: d\.data\.name \} \}\)/);
 assert.match(esm, /new CustomEvent\("phgo-tree-hover-taxon", \{ detail: \{ taxonId: "" \} \}\)/);
 assert.doesNotMatch(esm, /__PHGO_TREE_FOCUS_TAXON__/);
@@ -56,6 +58,9 @@ assert.match(app, /state: row\.selected \? 'green' : 'yellow'/);
 assert.match(app, /phgo-tree-row-coordinate/);
 assert.match(app, /disabled=\{treeApplyPending\}/);
 assert.match(app, /onDoubleClick=\{\(\) => setEditingTaxon\(row\.taxonId\)\}/);
+assert.match(app, /addEventListener\('phgo-toggle-analysis-details', toggle\)/);
+assert.match(app, /metadata\?\.analysis_details/);
+assert.match(app, />Copy all<\/Button>/);
 
 for (const types of [dts, dmts]) {
   assert.match(types, /labelMetadata\?: Record<string, unknown>;/);

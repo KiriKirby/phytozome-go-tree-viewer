@@ -1,6 +1,6 @@
 {
   "name": "phytozome-go-tree-viewer",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "private": false,
   "type": "module",
   "scripts": {

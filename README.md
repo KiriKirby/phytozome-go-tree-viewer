@@ -24,6 +24,10 @@ under `dist-release/`, including the MSA exporter UI and PDF module.
 applies the required Reactree compatibility patches to the installed package
 before running viewer regressions.
 
+The File ribbon's Analysis > Details command is driven by
+`payload.metadata.analysis_details`; it presents and copies the complete
+computation audit produced by the PHgo application.
+
 `vite.config.js` uses this repository's `assets/phgo-icon.png`; it does not
 depend on a checkout of the application repository.
 

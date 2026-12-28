@@ -137,6 +137,7 @@ function App() {
   const [hoveredTaxon, setHoveredTaxon] = useState('');
   const [editingTaxon, setEditingTaxon] = useState('');
   const [treeApplyPending, setTreeApplyPending] = useState(false);
+  const [analysisDetailsOpen, setAnalysisDetailsOpen] = useState(false);
   const treeRowRefs = useRef(new Map());
   const viewerHeightRef = useRef(520);
   const loadedPayloadStampRef = useRef('');
@@ -149,6 +150,7 @@ function App() {
     return rawTitle ? `Phgotreer: ${rawTitle}` : 'Phgotreer';
   }, [payload, sessionID]);
   const exportBaseName = useMemo(() => defaultExportBaseName(payload, sessionID || 'phgo-viewer'), [payload, sessionID]);
+  const analysisDetailGroups = useMemo(() => Array.isArray(payload?.metadata?.analysis_details) ? payload.metadata.analysis_details : [], [payload]);
   const preventTextSelection = (event) => {
     event.preventDefault();
   };
@@ -198,6 +200,37 @@ function App() {
     window.addEventListener('phgo-toggle-tree-list', toggle);
     return () => window.removeEventListener('phgo-toggle-tree-list', toggle);
   }, []);
+
+  useEffect(() => {
+    const toggle = () => {
+      setTreeListOpen(false);
+      setAnalysisDetailsOpen((open) => !open);
+    };
+    window.addEventListener('phgo-toggle-analysis-details', toggle);
+    return () => window.removeEventListener('phgo-toggle-analysis-details', toggle);
+  }, []);
+
+  async function copyAnalysisDetails() {
+    const text = analysisDetailGroups.map((group) => {
+      const entries = (group.entries || []).map((entry) => `${entry.name || 'Value'}:\n${entry.value || ''}`).join('\n\n');
+      return `[${group.title || 'Details'}]\n${entries}`;
+    }).join('\n\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setError('All analysis details copied to the clipboard.');
+    } catch (err) {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      const copied = document.execCommand('copy');
+      area.remove();
+      if (!copied) throw err;
+      setError('All analysis details copied to the clipboard.');
+    }
+  }
 
   useEffect(() => {
     document.querySelectorAll('.viewer-stage .leaf-label[data-taxon-id]').forEach((label) => {
@@ -532,7 +565,7 @@ function App() {
           </section>
         )}
         {hasTree && (
-          <div className={`viewer-stage ${treeListOpen ? 'phgo-tree-list-active' : ''}`} ref={viewerStageRef}>
+          <div className={`viewer-stage ${treeListOpen ? 'phgo-tree-list-active' : ''} ${analysisDetailsOpen ? 'phgo-analysis-details-active' : ''}`} ref={viewerStageRef}>
             <Reactree
               key={payload?.updated_at || sessionID}
               newick={newick}
@@ -579,6 +612,29 @@ function App() {
                         />
                       ) : row.name}</span>
                     </div>
+                  ))}
+                </div>
+              </aside>
+            )}
+            {analysisDetailsOpen && (
+              <aside className="phgo-analysis-details-pane" aria-label="Tree analysis details">
+                <header className="phgo-tree-sidepane-header">
+                  <Button appearance="subtle" onClick={() => setAnalysisDetailsOpen(false)} aria-label="Close analysis details">×</Button>
+                  <strong>Analysis details</strong>
+                  <Button appearance="primary" disabled={!analysisDetailGroups.length} onClick={copyAnalysisDetails}>Copy all</Button>
+                </header>
+                <div className="phgo-analysis-details-list">
+                  {!analysisDetailGroups.length && <p className="phgo-analysis-details-empty">Refresh the tree to collect inference details.</p>}
+                  {analysisDetailGroups.map((group, groupIndex) => (
+                    <section className="phgo-analysis-details-group" key={`${group.title || 'group'}-${groupIndex}`}>
+                      <h2>{group.title || 'Details'}</h2>
+                      {(group.entries || []).map((entry, entryIndex) => (
+                        <div className="phgo-analysis-details-entry" key={`${entry.name || 'entry'}-${entryIndex}`}>
+                          <h3>{entry.name || 'Value'}</h3>
+                          <pre>{entry.value || ''}</pre>
+                        </div>
+                      ))}
+                    </section>
                   ))}
                 </div>
               </aside>
