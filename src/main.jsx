@@ -20,6 +20,7 @@ import {
   snapshotFilename,
 } from './pgv.js';
 import { nextTreeZoomPercent, setNativeRangeValue, wheelDeltaPixels } from './tree-wheel-zoom.js';
+import { decisionFlowSteps, decisionSummaryEntries, isInferenceDecisionGroup } from './analysis-details.js';
 
 const VIEWER_STATE_SCHEMA_VERSION = PGV_VIEWER_STATE_SCHEMA_VERSION;
 
@@ -150,7 +151,10 @@ function App() {
     return rawTitle ? `Phgotreer: ${rawTitle}` : 'Phgotreer';
   }, [payload, sessionID]);
   const exportBaseName = useMemo(() => defaultExportBaseName(payload, sessionID || 'phgo-viewer'), [payload, sessionID]);
-  const analysisDetailGroups = useMemo(() => Array.isArray(payload?.metadata?.analysis_details) ? payload.metadata.analysis_details : [], [payload]);
+  const analysisDetailGroups = useMemo(() => {
+    const groups = Array.isArray(payload?.metadata?.analysis_details) ? payload.metadata.analysis_details : [];
+    return [...groups].sort((left, right) => Number(isInferenceDecisionGroup(right)) - Number(isInferenceDecisionGroup(left)));
+  }, [payload]);
   const preventTextSelection = (event) => {
     event.preventDefault();
   };
@@ -625,17 +629,34 @@ function App() {
                 </header>
                 <div className="phgo-analysis-details-list">
                   {!analysisDetailGroups.length && <p className="phgo-analysis-details-empty">Refresh the tree to collect inference details.</p>}
-                  {analysisDetailGroups.map((group, groupIndex) => (
-                    <section className="phgo-analysis-details-group" key={`${group.title || 'group'}-${groupIndex}`}>
-                      <h2>{group.title || 'Details'}</h2>
-                      {(group.entries || []).map((entry, entryIndex) => (
-                        <div className="phgo-analysis-details-entry" key={`${entry.name || 'entry'}-${entryIndex}`}>
-                          <h3>{entry.name || 'Value'}</h3>
-                          <pre>{entry.value || ''}</pre>
+                  {analysisDetailGroups.map((group, groupIndex) => {
+                    const decisionGroup = isInferenceDecisionGroup(group);
+                    const flowSteps = decisionFlowSteps(group);
+                    const entries = decisionGroup ? decisionSummaryEntries(group) : (group.entries || []);
+                    return (
+                      <section className={`phgo-analysis-details-group ${decisionGroup ? 'phgo-analysis-decision-group' : ''}`} key={`${group.title || 'group'}-${groupIndex}`}>
+                        <h2>{group.title || 'Details'}</h2>
+                        {flowSteps.length > 0 && (
+                          <div className="phgo-analysis-decision-flow" aria-label="Inference decision flow">
+                            {flowSteps.map((step, stepIndex) => (
+                              <React.Fragment key={`${step}-${stepIndex}`}>
+                                {stepIndex > 0 && <span className="phgo-analysis-flow-arrow" aria-hidden="true">→</span>}
+                                <div className={`phgo-analysis-flow-step ${/final model/i.test(step) ? 'phgo-analysis-flow-final-model' : ''}`}>{step}</div>
+                              </React.Fragment>
+                            ))}
+                          </div>
+                        )}
+                        <div className={decisionGroup ? 'phgo-analysis-decision-facts' : ''}>
+                          {entries.map((entry, entryIndex) => (
+                            <div className={`phgo-analysis-details-entry ${String(entry.name || '').toLowerCase() === 'final selected model' ? 'phgo-analysis-final-model' : ''}`} key={`${entry.name || 'entry'}-${entryIndex}`}>
+                              <h3>{entry.name || 'Value'}</h3>
+                              <pre>{entry.value || ''}</pre>
+                            </div>
+                          ))}
                         </div>
-                      ))}
-                    </section>
-                  ))}
+                      </section>
+                    );
+                  })}
                 </div>
               </aside>
             )}
