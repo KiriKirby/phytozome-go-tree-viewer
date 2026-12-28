@@ -25,6 +25,13 @@ export function nextTreeZoomPercent(currentPercent, deltaPixels) {
   return Math.round(Math.max(TREE_ZOOM_MIN_PERCENT, Math.min(TREE_ZOOM_MAX_PERCENT, next)) * 10) / 10;
 }
 
+export function treeZoomPercentForKey(currentPercent, key) {
+  if (key === '0') return 100;
+  if (key === '+' || key === '=') return nextTreeZoomPercent(currentPercent, -120);
+  if (key === '-' || key === '_') return nextTreeZoomPercent(currentPercent, 120);
+  return null;
+}
+
 export function setNativeRangeValue(input, value) {
   const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
   if (setter) setter.call(input, String(value));

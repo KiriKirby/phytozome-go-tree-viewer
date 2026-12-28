@@ -112,6 +112,38 @@ textarea {
   font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
 }
 
+.phgo-sidepane-resize-handle {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  width: 10px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.phgo-sidepane-resize-handle::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+  background: transparent;
+}
+
+.phgo-sidepane-resize-handle:hover::after,
+.phgo-resizing-sidepane .phgo-sidepane-resize-handle::after {
+  background: #0f6cbd;
+}
+
+.phgo-resizing-sidepane,
+.phgo-resizing-sidepane * {
+  cursor: ew-resize !important;
+  user-select: none !important;
+}
+
 .phgo-analysis-details-pane {
   position: absolute;
   inset: var(--phgo-office-toolbar-height) 0 0 auto;
@@ -123,6 +155,27 @@ textarea {
   border-left: 1px solid #d1d1d1;
   background: #fff;
   box-shadow: -8px 0 24px rgb(0 0 0 / 12%);
+}
+
+.phgo-tree-sidepane,
+.phgo-tree-sidepane *,
+.phgo-analysis-details-pane,
+.phgo-analysis-details-pane * {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  -moz-user-select: text !important;
+  -ms-user-select: text !important;
+}
+
+.phgo-sidepane-close {
+  flex: 0 0 26px !important;
+  width: 26px !important;
+  min-width: 26px !important;
+  max-width: 26px !important;
+  height: 26px !important;
+  padding: 0 !important;
+  font-size: 18px !important;
+  line-height: 1 !important;
 }
 
 .phgo-analysis-details-list {
@@ -290,6 +343,16 @@ textarea {
 
 .phgo-tree-sidepane-row .fui-Checkbox {
   justify-self: center;
+}
+
+.phgo-tree-colored-checkbox .fui-Checkbox__indicator {
+  border-color: var(--phgo-row-color, #000000) !important;
+}
+
+.phgo-tree-colored-checkbox input:checked + .fui-Checkbox__indicator,
+.phgo-tree-colored-checkbox[aria-checked="true"] .fui-Checkbox__indicator {
+  border-color: var(--phgo-row-color, #000000) !important;
+  background: var(--phgo-row-color, #000000) !important;
 }
 
 .phgo-tree-row-coordinate {
@@ -1436,4 +1499,16 @@ textarea {
 
 .phgo-warning-toast-close:hover {
   background: #f2f2f2;
+}
+
+/* Side panes are intentional copy surfaces. Keep this final override after
+   the tree canvas' global no-selection rules. */
+.viewer-stage .phgo-tree-sidepane,
+.viewer-stage .phgo-tree-sidepane *,
+.viewer-stage .phgo-analysis-details-pane,
+.viewer-stage .phgo-analysis-details-pane * {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  -moz-user-select: text !important;
+  -ms-user-select: text !important;
 }

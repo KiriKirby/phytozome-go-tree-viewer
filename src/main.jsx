@@ -19,7 +19,7 @@ import {
   saveTextFile,
   snapshotFilename,
 } from './pgv.js';
-import { nextTreeZoomPercent, setNativeRangeValue, wheelDeltaPixels } from './tree-wheel-zoom.js';
+import { nextTreeZoomPercent, setNativeRangeValue, treeZoomPercentForKey, wheelDeltaPixels } from './tree-wheel-zoom.js';
 import { decisionFlowSteps, decisionSummaryEntries, isInferenceDecisionGroup } from './analysis-details.js';
 
 const VIEWER_STATE_SCHEMA_VERSION = PGV_VIEWER_STATE_SCHEMA_VERSION;
@@ -120,6 +120,27 @@ function liveInitialViewerState(state, sessionID) {
   return Object.keys(next).length > 0 ? next : null;
 }
 
+function beginRightPaneResize(event, setWidth, minimumWidth) {
+  event.preventDefault();
+  const pointerId = event.pointerId;
+  event.currentTarget.setPointerCapture?.(pointerId);
+  document.body.classList.add('phgo-resizing-sidepane');
+  const update = (moveEvent) => {
+    const maximumWidth = Math.max(minimumWidth, window.innerWidth - 180);
+    setWidth(Math.min(maximumWidth, Math.max(minimumWidth, window.innerWidth - moveEvent.clientX)));
+  };
+  const finish = () => {
+    document.body.classList.remove('phgo-resizing-sidepane');
+    window.removeEventListener('pointermove', update);
+    window.removeEventListener('pointerup', finish);
+    window.removeEventListener('pointercancel', finish);
+  };
+  update(event);
+  window.addEventListener('pointermove', update);
+  window.addEventListener('pointerup', finish, { once: true });
+  window.addEventListener('pointercancel', finish, { once: true });
+}
+
 function App() {
   const sessionID = useMemo(sessionIDFromPath, []);
   const [payload, setPayload] = useState(null);
@@ -139,6 +160,8 @@ function App() {
   const [editingTaxon, setEditingTaxon] = useState('');
   const [treeApplyPending, setTreeApplyPending] = useState(false);
   const [analysisDetailsOpen, setAnalysisDetailsOpen] = useState(false);
+  const [treePaneWidth, setTreePaneWidth] = useState(390);
+  const [detailsPaneWidth, setDetailsPaneWidth] = useState(680);
   const treeRowRefs = useRef(new Map());
   const viewerHeightRef = useRef(520);
   const loadedPayloadStampRef = useRef('');
@@ -156,6 +179,7 @@ function App() {
     return [...groups].sort((left, right) => Number(isInferenceDecisionGroup(right)) - Number(isInferenceDecisionGroup(left)));
   }, [payload]);
   const preventTextSelection = (event) => {
+    if (event.target?.closest?.('.phgo-tree-sidepane, .phgo-analysis-details-pane')) return;
     event.preventDefault();
   };
 
@@ -172,6 +196,7 @@ function App() {
       .then((selection) => {
         if (cancelled) return;
         const states = new Map((selection.rows || []).map((row) => [row.taxon_id, row.state]));
+        const colors = new Map(initialViewerState?.reactree?.colorOverrides || []);
         setTreeRows(records.map((record) => {
           const currentState = states.get(record.taxon_id);
           return {
@@ -180,11 +205,12 @@ function App() {
             selected: currentState ? currentState === 'green' : true,
             canvasItemIndex: record.canvas_item_index + 1,
             canvasRow: record.canvas_row + 1,
+            color: colors.get(record.taxon_id) || '#000000',
           };
         }));
       });
     return () => { cancelled = true; };
-  }, [payload?.updated_at, sessionID]);
+  }, [payload?.updated_at, sessionID, initialViewerState]);
 
   useEffect(() => {
     window.__PHGO_TREE_SELECTION_MODE__ = treeListOpen;
@@ -198,6 +224,17 @@ function App() {
       delete window.__PHGO_TREE_TOGGLE_TAXON__;
     };
   }, [treeListOpen]);
+
+  useEffect(() => {
+    const handleTaxonColor = (event) => {
+      const taxonId = String(event?.detail?.taxonId || '');
+      if (!taxonId) return;
+      const color = String(event?.detail?.color || '#000000');
+      setTreeRows((rows) => rows.map((row) => row.taxonId === taxonId ? { ...row, color } : row));
+    };
+    window.addEventListener('phgo-tree-taxon-color', handleTaxonColor);
+    return () => window.removeEventListener('phgo-tree-taxon-color', handleTaxonColor);
+  }, []);
 
   useEffect(() => {
     const toggle = () => setTreeListOpen((open) => !open);
@@ -237,13 +274,31 @@ function App() {
   }
 
   useEffect(() => {
-    document.querySelectorAll('.viewer-stage .leaf-label[data-taxon-id]').forEach((label) => {
-      const taxonId = label.getAttribute('data-taxon-id');
-      if (!label.dataset.phgoBaseLabel) label.dataset.phgoBaseLabel = label.textContent || '';
-      const row = treeRows.find((item) => item.taxonId === taxonId);
-      label.textContent = `${label.dataset.phgoBaseLabel}${row && !row.selected ? ' (Excluded)' : ''}`;
-    });
-  }, [treeRows]);
+    const stage = viewerStageRef.current;
+    if (!stage) return undefined;
+    let frame = 0;
+    const rows = new Map(treeRows.map((row) => [row.taxonId, row]));
+    const syncMarkers = () => {
+      frame = 0;
+      stage.querySelectorAll('.leaf-label[data-taxon-id]').forEach((label) => {
+        const row = rows.get(label.getAttribute('data-taxon-id'));
+        const current = String(label.textContent || '');
+        const base = current.replace(/ \(Excluded\)$/u, '');
+        const desired = `${base}${row && !row.selected ? ' (Excluded)' : ''}`;
+        if (current !== desired) label.textContent = desired;
+      });
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(syncMarkers);
+    };
+    syncMarkers();
+    const observer = new MutationObserver(schedule);
+    observer.observe(stage, { childList: true, subtree: true, characterData: true });
+    return () => {
+      observer.disconnect();
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [treeRows, hasTree]);
 
   useEffect(() => {
     const handleTreeHover = (event) => {
@@ -325,6 +380,17 @@ function App() {
   }
 
   function handleViewerStateChange(state) {
+    const taxonColors = new Map(state?.colorOverrides || []);
+    setTreeRows((rows) => {
+      let changed = false;
+      const next = rows.map((row) => {
+        const color = taxonColors.get(row.taxonId) || '#000000';
+        if (color === row.color) return row;
+        changed = true;
+        return { ...row, color };
+      });
+      return changed ? next : rows;
+    });
     viewerStateRef.current = {
       schema_version: VIEWER_STATE_SCHEMA_VERSION,
       reactree: state || {},
@@ -439,25 +505,53 @@ function App() {
 
     let activeSlider = null;
     let currentPercent = 100;
+    const slider = () => stage.querySelector('.phgo-office-zoom-slider');
+    const applyPercent = (nextPercent) => {
+      const input = slider();
+      if (!(input instanceof HTMLInputElement) || nextPercent == null) return false;
+      activeSlider = input;
+      currentPercent = nextPercent;
+      setNativeRangeValue(input, nextPercent);
+      return true;
+    };
     const handleTreeZoom = (event) => {
       if (!event.ctrlKey && !event.metaKey) return;
-      const slider = stage.querySelector('.phgo-office-zoom-slider');
-      if (!(slider instanceof HTMLInputElement)) return;
+      const input = slider();
+      if (!(input instanceof HTMLInputElement)) return;
       event.preventDefault();
       event.stopPropagation();
-      if (slider !== activeSlider) {
-        activeSlider = slider;
-        currentPercent = Number(slider.value) || 100;
+      if (input !== activeSlider) {
+        activeSlider = input;
+        currentPercent = Number(input.value) || 100;
       }
       currentPercent = nextTreeZoomPercent(
         currentPercent,
-        wheelDeltaPixels(event, stage.getBoundingClientRect().height),
+        wheelDeltaPixels(event, window.innerHeight),
       );
-      setNativeRangeValue(slider, currentPercent);
+      setNativeRangeValue(input, currentPercent);
     };
+    const handleTreeZoomKey = (event) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      const input = slider();
+      if (!(input instanceof HTMLInputElement)) return;
+      const next = treeZoomPercentForKey(Number(input.value) || 100, event.key);
+      if (next == null) return;
+      event.preventDefault();
+      event.stopPropagation();
+      applyPercent(next);
+    };
+    const preventGestureZoom = (event) => event.preventDefault();
 
-    stage.addEventListener('wheel', handleTreeZoom, { capture: true, passive: false });
-    return () => stage.removeEventListener('wheel', handleTreeZoom, { capture: true });
+    document.addEventListener('wheel', handleTreeZoom, { capture: true, passive: false });
+    document.addEventListener('keydown', handleTreeZoomKey, true);
+    document.addEventListener('gesturestart', preventGestureZoom, { capture: true, passive: false });
+    document.addEventListener('gesturechange', preventGestureZoom, { capture: true, passive: false });
+    return () => {
+      document.removeEventListener('wheel', handleTreeZoom, { capture: true });
+      document.removeEventListener('keydown', handleTreeZoomKey, true);
+      document.removeEventListener('gesturestart', preventGestureZoom, { capture: true });
+      document.removeEventListener('gesturechange', preventGestureZoom, { capture: true });
+    };
   }, [hasTree]);
 
   useEffect(() => {
@@ -583,9 +677,10 @@ function App() {
               setShowPhgoCoords={setShowPhgoCoords}
             />
             {treeListOpen && (
-              <aside className="phgo-tree-sidepane" aria-label="Tree sequences">
+              <aside className="phgo-tree-sidepane" aria-label="Tree sequences" style={{ width: `${treePaneWidth}px` }}>
+                <div className="phgo-sidepane-resize-handle" role="separator" aria-orientation="vertical" aria-label="Resize sequence list" onPointerDown={(event) => beginRightPaneResize(event, setTreePaneWidth, 300)} />
                 <header className="phgo-tree-sidepane-header">
-                  <Button appearance="subtle" onClick={() => setTreeListOpen(false)} aria-label="Close sequence list">×</Button>
+                  <Button className="phgo-sidepane-close" size="small" appearance="subtle" onClick={() => setTreeListOpen(false)} aria-label="Close sequence list">×</Button>
                   <strong>Sequences</strong>
                   <Button appearance="subtle" onClick={() => setTreeRows((rows) => rows.map((row) => ({ ...row, selected: true })))}>Reset</Button>
                   <Button appearance="primary" disabled={treeApplyPending} onClick={applyTreeEdits}>{treeApplyPending ? 'Applying…' : 'Apply'}</Button>
@@ -600,8 +695,13 @@ function App() {
                         if (node) treeRowRefs.current.set(row.taxonId, node);
                         else treeRowRefs.current.delete(row.taxonId);
                       }}
+                      onClick={(event) => {
+                        if (event.target?.closest?.('input, button, .fui-Checkbox, .fui-Input')) return;
+                        if (String(window.getSelection?.()?.toString() || '').trim()) return;
+                        window.__PHGO_TREE_COLOR_TAXON__?.(row.taxonId);
+                      }}
                     >
-                      <Checkbox checked={row.selected} onChange={(_, data) => setTreeRows((rows) => rows.map((item) => item.taxonId === row.taxonId ? { ...item, selected: Boolean(data.checked) } : item))} />
+                      <Checkbox className="phgo-tree-colored-checkbox" style={{ '--phgo-row-color': row.color || '#000000' }} checked={row.selected} onChange={(_, data) => setTreeRows((rows) => rows.map((item) => item.taxonId === row.taxonId ? { ...item, selected: Boolean(data.checked) } : item))} />
                       <span className="phgo-tree-row-coordinate">[{row.canvasItemIndex}, {row.canvasRow}]</span>
                       <span
                         className="phgo-tree-row-name"
@@ -621,9 +721,10 @@ function App() {
               </aside>
             )}
             {analysisDetailsOpen && (
-              <aside className="phgo-analysis-details-pane" aria-label="Tree analysis details">
+              <aside className="phgo-analysis-details-pane" aria-label="Tree analysis details" style={{ width: `${detailsPaneWidth}px` }}>
+                <div className="phgo-sidepane-resize-handle" role="separator" aria-orientation="vertical" aria-label="Resize analysis details" onPointerDown={(event) => beginRightPaneResize(event, setDetailsPaneWidth, 360)} />
                 <header className="phgo-tree-sidepane-header">
-                  <Button appearance="subtle" onClick={() => setAnalysisDetailsOpen(false)} aria-label="Close analysis details">×</Button>
+                  <Button className="phgo-sidepane-close" size="small" appearance="subtle" onClick={() => setAnalysisDetailsOpen(false)} aria-label="Close analysis details">×</Button>
                   <strong>Analysis details</strong>
                   <Button appearance="primary" disabled={!analysisDetailGroups.length} onClick={copyAnalysisDetails}>Copy all</Button>
                 </header>

@@ -605,7 +605,7 @@ const treeSelectionClickPatched = `.on("click", function(event, d) {
         if (window.__PHGO_TREE_SELECTION_MODE__ && window.__PHGO_TREE_TOGGLE_TAXON__?.(d.data.name)) return;
         if (!colorModeRef.current) return;`;
 const treeSelectionToolbarAnchor = '  const editGroups = [';
-const treeSelectionToolbarPatched = `  const selectionItem = { key: "list", label: "List", node: /* @__PURE__ */ jsx2(OfficeCommand, { command: { key: "list", label: "List", active: Boolean(window.__PHGO_TREE_SELECTION_MODE__), onClick: () => { setColorMode(false); setRerootMode(false); setFlipMode(false); setSwapMode(false); setSwapFirst(null); window.dispatchEvent(new Event("phgo-toggle-tree-list")); } } }) };
+const treeSelectionToolbarPatched = `  const selectionItem = { key: "list", label: "List", node: /* @__PURE__ */ jsx2(OfficeCommand, { command: { key: "list", label: "List", active: Boolean(window.__PHGO_TREE_SELECTION_MODE__), onClick: () => { setRerootMode(false); setFlipMode(false); setSwapMode(false); setSwapFirst(null); window.dispatchEvent(new Event("phgo-toggle-tree-list")); } } }) };
   const editGroups = [`;
 const treeSelectionEditGroupAnchor = '    { key: "color", label: "Color", wrapClass: "phgo-office-button-group", node: null, items: [colorItem] }';
 const treeSelectionEditGroupPatched = `${treeSelectionEditGroupAnchor},
@@ -627,6 +627,32 @@ const treeSelectionPreviousFocusEnd = `    };
 const zoomWheelAnchor = `    svg.call(zoom2);
     zoomRef.current = zoom2;
     svg.on("click.nodeInfo", () => setNodeInfoRef.current(null));`;
+const treeColorBridgeAnchor = `  const activeColorRef = useRef(PALETTE[0].hex);
+  colorModeRef.current = colorMode;
+  activeColorRef.current = activeColor;`;
+const treeColorBridgePatched = `${treeColorBridgeAnchor}
+  useEffect(() => {
+    window.__PHGO_TREE_COLOR_MODE__ = colorMode;
+    window.__PHGO_TREE_ACTIVE_COLOR__ = activeColor;
+    window.__PHGO_TREE_COLOR_TAXON__ = (taxonId) => {
+      const id = String(taxonId || "");
+      if (!colorModeRef.current || !id) return false;
+      const color = activeColorRef.current;
+      setColorOverrides((previous) => {
+        const next = new Map(previous);
+        if (color === "reset") next.delete(id);
+        else next.set(id, color);
+        return next;
+      });
+      window.dispatchEvent(new CustomEvent("phgo-tree-taxon-color", { detail: { taxonId: id, color: color === "reset" ? "#000000" : color } }));
+      return true;
+    };
+    return () => {
+      delete window.__PHGO_TREE_COLOR_MODE__;
+      delete window.__PHGO_TREE_ACTIVE_COLOR__;
+      delete window.__PHGO_TREE_COLOR_TAXON__;
+    };
+  }, [colorMode, activeColor]);`;
 const zoomWheelPrevious = `    svg.call(zoom2);
     zoomRef.current = zoom2;
     svg.on("wheel.phgoViewport", (event) => {
@@ -3416,6 +3442,7 @@ function displayTreeName(name) {
     text = text.slice(0, start) + '    svg.on("click.nodeInfo", () => setNodeInfoRef.current(null));' + text.slice(end + treeSelectionPreviousFocusEnd.length);
   }
   text = replaceRequired(text, treeSelectionClickAnchor, treeSelectionClickPatched, 'Reactree tree-selection label mode', file);
+  text = replaceRequired(text, treeColorBridgeAnchor, treeColorBridgePatched, 'Reactree sequence-list color bridge', file);
   text = replaceRequired(text, treeSelectionToolbarAnchor, treeSelectionToolbarPatched, 'Reactree sequence-list toolbar command', file);
   text = replaceRequired(text, treeSelectionEditGroupAnchor, treeSelectionEditGroupPatched, 'Reactree sequence-list Edit group', file);
 
